@@ -1,0 +1,26 @@
+#!/bin/sh
+
+# 1. 기존 ZAPRET 관련 iptables 룰 초기화
+iptables -t mangle -F ZAPRET 2>/dev/null
+iptables -t mangle -X ZAPRET 2>/dev/null
+iptables -t nat -F ZAPRET 2>/dev/null
+iptables -t nat -X ZAPRET 2>/dev/null
+
+# 2. NAT 테이블에 ZAPRET 전용 체인 생성 및 포트 리디렉션 정의
+iptables -t nat -N ZAPRET
+iptables -t nat -A ZAPRET -p tcp -m multiport --dports 80,443 -j REDIRECT --to-ports 10080
+
+# 3. 우회할 대상 기기의 MAC 주소 목록
+TARGET_MACS="e0:d5:5e:d2:5b:7e a4:75:b9:c1:92:14"
+
+# 4. 지정한 MAC 주소 기기의 TCP 트래픽만 NAT PREROUTING에서 ZAPRET 체인으로 유도
+for mac in $TARGET_MACS; do
+  iptables -t nat -D PREROUTING -m mac --mac-source $mac -j ZAPRET 2>/dev/null
+  iptables -t nat -A PREROUTING -m mac --mac-source $mac -j ZAPRET
+done
+
+# 5. UDP 443(QUIC) 트래픽 차단 설정 (TCP HTTPS 우회 유도)
+for mac in $TARGET_MACS; do
+  iptables -D FORWARD -m mac --mac-source $mac -p udp --dport 443 -j DROP 2>/dev/null
+  iptables -I FORWARD -m mac --mac-source $mac -p udp --dport 443 -j DROP
+done

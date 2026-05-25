@@ -1,0 +1,11 @@
+#!/bin/sh
+
+# 기존 nfqws 구동 프로세스 비활성화
+if pidof nfqws > /dev/null; then
+  killall nfqws
+fi
+
+# tpws 실행 여부 검사 후 구동
+if ! pidof tpws > /dev/null; then
+  /jffs/zapret/tpws --port=10080 --daemon --user=nobody --bind-addr=127.0.0.1 --bind-addr=192.168.0.1 --split-pos=host --disorder
+fi
